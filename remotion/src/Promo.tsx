@@ -76,17 +76,35 @@ const Word: React.FC<{ text: string; frame: number; delay: number; size: number;
   );
 };
 
-const Hook: React.FC<{ frame: number; text: string }> = ({ frame, text }) => {
-  const words = text.split(" ");
+const Hook: React.FC<{ frame: number; text: string }> = ({ frame }) => {
+  // Arabic must never be split per word: inline-block spans break the word box at the
+  // element boundary and a wrap can cut a word in half. Animate whole LINES instead.
+  const lines = [
+    { text: "عندك فكرة بوت", color: CREAM, delay: 0 },
+    { text: "تيليجرام؟", color: EMBER, delay: 8 },
+  ];
   return (
-    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 90 }}>
-      <div style={{ textAlign: "center", direction: "rtl" }}>
-        {words.map((w, i) => (
-          <React.Fragment key={i}>
-            <Word text={w} frame={frame} delay={i * 5} size={i === 1 ? 128 : 92} color={i === 1 ? EMBER : CREAM} />
-            {" "}
-          </React.Fragment>
-        ))}
+    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 80 }}>
+      <div style={{ textAlign: "center", direction: "rtl", width: "100%" }}>
+        {lines.map((l) => {
+          const s = spring({ frame: frame - l.delay, fps: FPS, config: { damping: 200, mass: 0.6 } });
+          return (
+            <div
+              key={l.text}
+              style={{
+                color: l.color,
+                fontSize: 108,
+                fontWeight: 900,
+                lineHeight: 1.4,
+                whiteSpace: "nowrap",
+                opacity: s,
+                transform: `translateY(${interpolate(s, [0, 1], [44, 0])}px)`,
+              }}
+            >
+              {l.text}
+            </div>
+          );
+        })}
       </div>
     </AbsoluteFill>
   );
