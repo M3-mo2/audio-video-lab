@@ -53,7 +53,7 @@ jobs:
       - name: Render
         working-directory: remotion
         run: |
-          npx remotion render ProductPromo out/promo.mp4 --crf "${{ inputs.crf }}" --concurrency 4
+          npx remotion render src/index.ts ProductPromo out/promo.mp4 --crf "${{ inputs.crf }}" --concurrency 4
           ffprobe -v error -show_entries format=duration,size:stream=width,height,codec_name -of default=nw=1 out/promo.mp4
 
       - name: Poster
