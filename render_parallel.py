@@ -23,13 +23,13 @@ _FEAT = None
 _STATE = None
 
 
-def _init():
-    """Load features once per worker (fork inherits the parent's, this is for spawn-safety)."""
+def _init(mod: str = "render"):
+    """Load features once per worker and bind the chosen visual module."""
     global _FEAT, _STATE
     if _FEAT is not None:
         return
     _FEAT = json.load(open("features.json"))
-    import render as R
+    R = __import__(mod)
 
     R.FEAT = _FEAT
     R.FRAMES = _FEAT["frames"]
@@ -37,7 +37,7 @@ def _init():
     R.ONSETS = _FEAT["onsets"]
     R.BPM = _FEAT["bpm"]
     R.N = len(_FEAT["frames"])
-    R.BG = R.make_background()
+    R.BG = R.make_bg() if hasattr(R, "make_bg") else R.make_background()
     _rebuild(R)
 
 
@@ -64,9 +64,12 @@ def _rebuild(R):
         R.PARTICLES.append((t, strength, i * 0.61803 % 1.0))
 
 
+_MOD = "render"
+
+
 def _work(i):
-    _init()
-    import render as R
+    _init(_MOD)
+    R = __import__(_MOD)
 
     R.render_frame(i).save(f"frames/f_{i:04d}.png", compress_level=1)
     return i
@@ -78,7 +81,13 @@ def main():
     ap.add_argument("--preset", default="slow")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2)))
     ap.add_argument("--out", default="master.mp4")
+    ap.add_argument("--module", default="render", help="visual module: render | sacred")
     args = ap.parse_args()
+
+    global _MOD, W, H, FPS
+    _MOD = args.module
+    R = __import__(args.module)
+    W, H, FPS = R.W, R.H, R.FPS
 
     feat = json.load(open("features.json"))
     n = len(feat["frames"])

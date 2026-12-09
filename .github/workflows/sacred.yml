@@ -1,0 +1,81 @@
+name: sacred
+
+on:
+  workflow_dispatch:
+    inputs:
+      identifier:
+        description: "archive.org item identifier (public-domain recitation)"
+        required: false
+        default: "052-at-toor-the-mount-1-49"
+      start:
+        description: "excerpt start (seconds)"
+        required: false
+        default: "0"
+      duration:
+        description: "excerpt length (seconds)"
+        required: false
+        default: "50"
+      crf:
+        description: "x264 quality (lower = better)"
+        required: false
+        default: "12"
+      workers:
+        description: "parallel render workers"
+        required: false
+        default: "4"
+
+jobs:
+  sacred:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg + python deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install --no-cache-dir -r requirements.txt
+
+      - name: Fetch the recitation (public domain)
+        env:
+          ID: ${{ inputs.identifier }}
+        run: |
+          python tools/fetch_audio.py "${{ inputs.identifier }}"
+          ls -lh src.mp3
+
+      - name: Cut + normalise the excerpt
+        run: |
+          ffmpeg -y -hide_banner -loglevel error \
+            -ss "${{ inputs.start }}" -t "${{ inputs.duration }}" -i src.mp3 \
+            -af "afade=t=in:st=0:d=1.2,afade=t=out:st=$(python -c "print(${{ inputs.duration }}-1.4)"):d=1.4,loudnorm=I=-16:TP=-1.5:LRA=11" \
+            -ar 44100 -ac 2 track.wav
+          ffprobe -v error -show_entries format=duration -of default=nw=1 track.wav
+
+      - name: Analyse
+        run: python analyze.py
+
+      - name: Render
+        run: |
+          python render_parallel.py --module sacred \
+            --crf "${{ inputs.crf }}" --preset slow \
+            --workers "${{ inputs.workers }}" --out sacred.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=width,height,codec_name -of default=nw=1 sacred.mp4
+
+      - name: Poster frames
+        run: |
+          mkdir -p stills
+          for t in 4 16 30 44; do ffmpeg -y -hide_banner -loglevel error -ss $t -i sacred.mp4 -frames:v 1 "stills/f$t.jpg"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sacred-video
+          path: |
+            sacred.mp4
+            stills/*.jpg
+            LICENSE.txt
+            features.json
+          retention-days: 14
