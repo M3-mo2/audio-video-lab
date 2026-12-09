@@ -1,0 +1,70 @@
+name: promo
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: "edge-tts Arabic voice (ar-EG-ShakirNeural / ar-EG-SalmaNeural)"
+        required: false
+        default: "ar-EG-ShakirNeural"
+      crf:
+        description: "x264 quality"
+        required: false
+        default: "16"
+
+jobs:
+  promo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg + python deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install --no-cache-dir numpy edge-tts
+
+      - name: Build voiceover + timing
+        env:
+          VOICE: ${{ inputs.voice }}
+        run: python make_vo.py
+
+      - name: Build ambient bed
+        run: python gen_bed.py
+
+      - name: Install remotion
+        working-directory: remotion
+        run: npm install --no-audit --no-fund
+
+      - name: Stage audio + timing
+        run: |
+          mkdir -p remotion/public
+          cp voiceover.wav bed.wav track.wav remotion/public/
+          cp timing.json remotion/src/timing.json
+
+      - name: Render
+        working-directory: remotion
+        run: |
+          npx remotion render ProductPromo out/promo.mp4 --crf "${{ inputs.crf }}" --concurrency 4
+          ffprobe -v error -show_entries format=duration,size:stream=width,height,codec_name -of default=nw=1 out/promo.mp4
+
+      - name: Poster
+        run: ffmpeg -y -hide_banner -loglevel error -ss 3 -i remotion/out/promo.mp4 -frames:v 1 poster.jpg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: promo
+          path: |
+            remotion/out/promo.mp4
+            poster.jpg
+            timing.json
+            voiceover.wav
+          retention-days: 14

@@ -1,6 +1,10 @@
 import { Composition, staticFile } from "remotion";
 import React from "react";
 import { AudioRing } from "./AudioRing";
+import { ProductPromo } from "./Promo";
+import timing from "./timing.json";
+
+const PROMO_FRAMES = Math.ceil(timing.total * timing.fps) + 18;
 
 /**
  * Remotion path: every frame is a pure function of the frame number, so the same
@@ -27,6 +31,15 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         defaultProps={{ audio: staticFile("track.wav"), title: "AUDIO RING" }}
+      />
+      <Composition
+        id="ProductPromo"
+        component={ProductPromo}
+        durationInFrames={PROMO_FRAMES}
+        fps={timing.fps}
+        width={1080}
+        height={1920}
+        defaultProps={{}}
       />
     </>
   );
