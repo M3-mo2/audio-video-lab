@@ -50,6 +50,10 @@ jobs:
           cp voiceover.wav bed.wav track.wav remotion/public/
           cp timing.json remotion/src/timing.json
 
+      - name: Typecheck
+        working-directory: remotion
+        run: npx tsc --noEmit
+
       - name: Render
         working-directory: remotion
         run: |

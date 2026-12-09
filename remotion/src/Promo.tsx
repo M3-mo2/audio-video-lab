@@ -138,7 +138,7 @@ const Problem: React.FC<{ frame: number; text: string }> = ({ frame, text }) => 
   );
 };
 
-const Solution: React.FC<{ frame: number; text: string }> = ({ frame }) => {
+const Solution: React.FC<{ frame: number; text: string }> = ({ frame, text }) => {
   const steps = ["افتح المصنع", "اضغط اصنع بوت", "حط التوكن"];
   return (
     <AbsoluteFill style={{ justifyContent: "center", padding: 80, direction: "rtl" }}>
