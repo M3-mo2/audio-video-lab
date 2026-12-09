@@ -1,0 +1,71 @@
+name: render
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio_url:
+        description: "Optional: direct URL to an audio file (mp3/wav/m4a). Leave empty to use track.wav"
+        required: false
+        default: ""
+      crf:
+        description: "x264 quality (lower = better, 12 is visually lossless-ish)"
+        required: false
+        default: "12"
+      preset:
+        description: "x264 preset (slow is a good CI trade-off)"
+        required: false
+        default: "slow"
+      workers:
+        description: "Parallel render workers"
+        required: false
+        default: "4"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Install python deps
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Fetch audio (optional)
+        if: inputs.audio_url != ''
+        run: |
+          curl -sSL --retry 3 --max-time 300 "${{ inputs.audio_url }}" -o in_audio
+          ls -lh in_audio
+          # normalise to a stereo 44.1k wav so the analyser is deterministic
+          ffmpeg -y -hide_banner -loglevel error -i in_audio -ac 2 -ar 44100 track.wav
+          rm -f in_audio
+
+      - name: Analyse
+        run: python analyze.py
+
+      - name: Render
+        run: |
+          python render_parallel.py \
+            --crf "${{ inputs.crf }}" \
+            --preset "${{ inputs.preset }}" \
+            --workers "${{ inputs.workers }}" \
+            --out master.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height -of default=nw=1 master.mp4
+
+      - name: Poster frame
+        run: ffmpeg -y -hide_banner -loglevel error -ss 6 -i master.mp4 -frames:v 1 poster.jpg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-video
+          path: |
+            master.mp4
+            poster.jpg
+            features.json
+          retention-days: 14
